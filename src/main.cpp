@@ -1,25 +1,49 @@
 #include <M5Unified.h>
 #include "config.h"
+#include "camera/Camera.h"
+
+static uint32_t s_frames = 0;
+static uint32_t s_lastReport = 0;
 
 void setup() {
   auto cfg = M5.config();
   M5.begin(cfg);
-  M5.Speaker.setVolume(255);  // 仕様§6: デモ会場想定で最大付近
+  M5.Speaker.setVolume(255);
   M5.Display.setTextSize(2);
-  M5.Display.println("StackEye M0");
-  M5.Display.println("touch -> beep");
-  Serial.println("StackEye M0: boot ok");
+
+  if (!CameraInit()) {
+    M5.Display.println("CAMERA INIT FAILED");
+    Serial.println("StackEye M0: camera init FAILED");
+    for (;;) { M5.update(); delay(100); }
+  }
+  M5.Display.setSwapBytes(true);  // esp32-cameraのRGB565はビッグエンディアン
+  Serial.println("StackEye M0: camera ok, preview start");
 }
 
 void loop() {
   M5.update();
+
   auto t = M5.Touch.getDetail();
   if (t.wasPressed()) {
     Serial.printf("touch: x=%d y=%d\n", t.x, t.y);
-    // 発見音の仮実装「ピピッ!」(仕様§6: 2kHz 80ms → 2.7kHz 120ms)
     M5.Speaker.tone(FOUND_TONE1_HZ, FOUND_TONE1_MS);
-    delay(FOUND_TONE1_MS);  // M5.Speaker.toneは非ブロッキングのため1音目の完了を待つ(M0の仮実装)
+    delay(FOUND_TONE1_MS);
     M5.Speaker.tone(FOUND_TONE2_HZ, FOUND_TONE2_MS);
   }
-  delay(5);
+
+  camera_fb_t* fb = esp_camera_fb_get();
+  if (fb) {
+    M5.Display.pushImage(0, 0, 320, 240, reinterpret_cast<uint16_t*>(fb->buf));
+    esp_camera_fb_return(fb);
+    ++s_frames;
+  }
+
+  uint32_t now = millis();
+  if (now - s_lastReport >= 1000) {
+    Serial.printf("fps=%lu heap=%u psram=%u\n",
+                  static_cast<unsigned long>(s_frames),
+                  ESP.getFreeHeap(), ESP.getFreePsram());
+    s_frames = 0;
+    s_lastReport = now;
+  }
 }
