@@ -187,6 +187,12 @@ void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
     }
   }
 
+  // 可動範囲にクランプ(S2の合成振幅は最大63pxとなり得るため、白目からの
+  // はみ出しを防ぐ安全策として全状態共通で適用。スケール適用前の論理オフセットに
+  // 対して行うため、S3/S4のスケール1.15/1.10でも境界比率は保たれる)。
+  offsetX = std::clamp(offsetX, -kGazeRangeX, kGazeRangeX);
+  offsetY = std::clamp(offsetY, -kGazeRangeY, kGazeRangeY);
+
   lastOffsetX_ = offsetX;
   lastOffsetY_ = offsetY;
   currentScale_ = scale;
