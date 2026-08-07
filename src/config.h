@@ -1,0 +1,27 @@
+#pragma once
+#include <cstdint>
+
+// 検出(仕様§4)
+constexpr float    DETECT_THRESHOLD    = 0.80f;
+constexpr uint8_t  DETECT_FRAMES       = 3;
+constexpr uint32_t DETECT_GAP_RESET_MS = 400;
+
+// 音(仕様§6)
+constexpr uint16_t FOUND_TONE1_HZ = 2000;
+constexpr uint16_t FOUND_TONE1_MS = 80;
+constexpr uint16_t FOUND_TONE2_HZ = 2700;
+constexpr uint16_t FOUND_TONE2_MS = 120;
+
+// 発見演出(仕様§5+計画で定義)
+constexpr uint8_t  FLASH_COUNT    = 3;
+constexpr uint32_t S3_DURATION_MS = 1200;
+
+// 入力・電源(計画で定義/仕様§9)
+constexpr uint32_t LONG_PRESS_MS = 800;
+constexpr uint32_t IDLE_DIM_MS   = 3UL * 60UL * 1000UL;
+
+// 視線演出(M3実機キャリブレーションで決定)
+constexpr bool GAZE_MIRROR_X = false;
+
+// 検出器切替(M2でfalseに)
+constexpr bool USE_DUMMY_DETECTOR = true;
