@@ -54,6 +54,7 @@ static void saveJpegToSd() {
                 static_cast<unsigned>(jpgLen));
 
   M5.Display.fillRect(0, 0, 320, 24, ok ? TFT_DARKGREEN : TFT_RED);
+  M5.Display.setTextColor(TFT_WHITE);
   M5.Display.setCursor(4, 4);
   M5.Display.printf("%s %s", ok ? "saved" : "FAILED", path);
   delay(600);  // 保存結果を視認できるよう一瞬表示(その間プレビュー停止)
@@ -92,23 +93,33 @@ void setup() {
 void loop() {
   M5.update();
 
-  // 画面下の物理外タッチ帯(仮想BtnA/B/C)のいずれかで撮影保存
+  // 下部タッチ帯(仮想BtnA/B/C)。実機で反応しない場合があるため右上SAVEボタンが主
   if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed()) {
+    Serial.println("virtual button pressed");
     saveJpegToSd();
   }
 
   auto t = M5.Touch.getDetail();
-  if (t.wasPressed() && t.y < 240) {  // 画面内タッチのみビープ(下部帯は保存用)
-    Serial.printf("touch: x=%d y=%d\n", t.x, t.y);
-    M5.Speaker.tone(FOUND_TONE1_HZ, FOUND_TONE1_MS);
-    delay(FOUND_TONE1_MS);
-    M5.Speaker.tone(FOUND_TONE2_HZ, FOUND_TONE2_MS);
+  if (t.wasPressed()) {
+    Serial.printf("touch: x=%d y=%d\n", t.x, t.y);  // 全タッチを記録(タッチ帯の診断も兼ねる)
+    if (t.x >= 245 && t.y <= 35) {
+      saveJpegToSd();  // 画面右上のSAVEボタン
+    } else if (t.y < 240) {
+      M5.Speaker.tone(FOUND_TONE1_HZ, FOUND_TONE1_MS);
+      delay(FOUND_TONE1_MS);
+      M5.Speaker.tone(FOUND_TONE2_HZ, FOUND_TONE2_MS);
+    }
   }
 
   camera_fb_t* fb = esp_camera_fb_get();
   if (fb) {
     M5.Display.pushImage(0, 0, 320, 240, reinterpret_cast<uint16_t*>(fb->buf));
     esp_camera_fb_return(fb);
+    // プレビューの上にSAVEボタンを毎フレーム重ね描き
+    M5.Display.fillRect(245, 0, 75, 30, TFT_ORANGE);
+    M5.Display.setTextColor(TFT_BLACK);
+    M5.Display.setCursor(254, 7);
+    M5.Display.print("SAVE");
     ++s_frames;
   }
 
