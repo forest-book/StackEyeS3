@@ -1,9 +1,63 @@
 #include <M5Unified.h>
+#include <SD.h>
+#include <SPI.h>
+#include <img_converters.h>
 #include "config.h"
 #include "camera/Camera.h"
 
 static uint32_t s_frames = 0;
 static uint32_t s_lastReport = 0;
+static bool s_sdOk = false;
+static uint16_t* s_cropBuf = nullptr;
+static uint32_t s_saveSeq = 0;
+
+// 中央240x240クロップ→JPEG→SD保存(収集ファームの先行検証)
+// SD書込中はLCD描画を行わない(同一SPIバス共有のため)
+static void saveJpegToSd() {
+  if (!s_sdOk || !s_cropBuf) {
+    Serial.println("save: SD not ready");
+    return;
+  }
+  camera_fb_t* fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("save: no frame");
+    return;
+  }
+  const uint16_t* src = reinterpret_cast<const uint16_t*>(fb->buf);
+  for (int y = 0; y < 240; ++y) {
+    memcpy(s_cropBuf + y * 240, src + y * 320 + 40, 240 * sizeof(uint16_t));
+  }
+  esp_camera_fb_return(fb);
+
+  uint8_t* jpg = nullptr;
+  size_t jpgLen = 0;
+  if (!fmt2jpg(reinterpret_cast<uint8_t*>(s_cropBuf), 240 * 240 * 2,
+               240, 240, PIXFORMAT_RGB565, 80, &jpg, &jpgLen)) {
+    Serial.println("save: fmt2jpg failed");
+    return;
+  }
+
+  char path[32];
+  do {
+    snprintf(path, sizeof(path), "/m0test_%03lu.jpg",
+             static_cast<unsigned long>(s_saveSeq++));
+  } while (SD.exists(path));
+
+  bool ok = false;
+  File f = SD.open(path, FILE_WRITE);
+  if (f) {
+    ok = (f.write(jpg, jpgLen) == jpgLen);
+    f.close();
+  }
+  free(jpg);
+  Serial.printf("save: %s %s (%u bytes)\n", path, ok ? "ok" : "WRITE FAILED",
+                static_cast<unsigned>(jpgLen));
+
+  M5.Display.fillRect(0, 0, 320, 24, ok ? TFT_DARKGREEN : TFT_RED);
+  M5.Display.setCursor(4, 4);
+  M5.Display.printf("%s %s", ok ? "saved" : "FAILED", path);
+  delay(600);  // 保存結果を視認できるよう一瞬表示(その間プレビュー停止)
+}
 
 void setup() {
   auto cfg = M5.config();
@@ -19,14 +73,32 @@ void setup() {
     for (;;) { M5.update(); delay(100); }
   }
   M5.Display.setSwapBytes(true);  // esp32-cameraのRGB565はビッグエンディアン
-  Serial.println("StackEye M0: camera ok, preview start");
+
+  SPI.begin(36, 35, 37, 4);  // SCK, MISO, MOSI, SS(CoreS3のTFカードピン)
+  s_sdOk = SD.begin(4, SPI, 25000000);
+  Serial.printf("SD mount: %s\n", s_sdOk ? "ok" : "FAILED");
+  if (s_sdOk) {
+    s_cropBuf = static_cast<uint16_t*>(
+        heap_caps_malloc(240 * 240 * sizeof(uint16_t), MALLOC_CAP_SPIRAM));
+    if (!s_cropBuf) {
+      Serial.println("crop buffer alloc FAILED");
+      s_sdOk = false;
+    }
+  }
+
+  Serial.println("StackEye M0: camera ok, preview start (bottom-btn=save)");
 }
 
 void loop() {
   M5.update();
 
+  // 画面下の物理外タッチ帯(仮想BtnA/B/C)のいずれかで撮影保存
+  if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed()) {
+    saveJpegToSd();
+  }
+
   auto t = M5.Touch.getDetail();
-  if (t.wasPressed()) {
+  if (t.wasPressed() && t.y < 240) {  // 画面内タッチのみビープ(下部帯は保存用)
     Serial.printf("touch: x=%d y=%d\n", t.x, t.y);
     M5.Speaker.tone(FOUND_TONE1_HZ, FOUND_TONE1_MS);
     delay(FOUND_TONE1_MS);
