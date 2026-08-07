@@ -7,10 +7,12 @@ static uint32_t s_lastReport = 0;
 
 void setup() {
   auto cfg = M5.config();
+  cfg.serial_baudrate = 115200;  // 0のままだとM5UnifiedはSerial.beginを呼ばない(USB CDC無効のまま)
   M5.begin(cfg);
   M5.Speaker.setVolume(255);
   M5.Display.setTextSize(2);
 
+  Serial.println("StackEye M0: boot, camera init...");
   if (!CameraInit()) {
     M5.Display.println("CAMERA INIT FAILED");
     Serial.println("StackEye M0: camera init FAILED");
