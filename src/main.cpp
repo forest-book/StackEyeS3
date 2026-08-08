@@ -7,6 +7,7 @@ static State s_demoStates[] = {State::S0_IDLE, State::S1_SELECT, State::S2_SEARC
                                State::S3_FOUND, State::S4_HOLD};
 static size_t s_stateIdx = 0;
 static uint32_t s_frames = 0, s_lastReport = 0;
+static uint32_t s_lastFps = 0;  // 画面表示用(シリアル接続なしでfps確認するため)
 
 void setup() {
   auto cfg = M5.config();
@@ -41,10 +42,18 @@ void loop() {
   }
 
   s_eye.draw(now, TFT_BLACK);
+  {
+    auto& c = s_eye.canvas();
+    c.setTextSize(2);
+    c.setTextColor(TFT_DARKGREY);
+    c.setCursor(4, 4);
+    c.printf("fps:%lu S%d", (unsigned long)s_lastFps, (int)s_demoStates[s_stateIdx]);
+  }
   s_eye.push();
   ++s_frames;
 
   if (now - s_lastReport >= 1000) {
+    s_lastFps = s_frames;
     Serial.printf("fps=%lu heap=%u psram=%u\n", (unsigned long)s_frames,
                   ESP.getFreeHeap(), ESP.getFreePsram());
     s_frames = 0;
