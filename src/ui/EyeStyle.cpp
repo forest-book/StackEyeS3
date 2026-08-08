@@ -4,6 +4,10 @@
 #include <cmath>
 
 namespace {
+constexpr float kPi = 3.14159265358979323846f;
+
+int ri(float v) { return static_cast<int>(lroundf(v)); }
+
 // 瞳のハイライト(EyeFace.h から移設)。アニメ計算に関与しない純粋な見た目の値
 // なので描画側に置く。テーマ間で共通(ギャルもカラコンは入れない)。
 constexpr int kHi1OffX = -15;
@@ -33,6 +37,50 @@ uint16_t lerp565(uint16_t a, uint16_t b, float t) {
   const int g = ag + static_cast<int>(lroundf((bg - ag) * t));
   const int bl = ab + static_cast<int>(lroundf((bb - ab) * t));
   return static_cast<uint16_t>((r << 11) | (g << 5) | bl);
+}
+
+void ellipsePointNormal(float rx, float ry, float deg, float& px, float& py, float& nx,
+                        float& ny) {
+  const float th = deg * kPi / 180.0f;
+  const float c = cosf(th), s = sinf(th);
+  px = rx * c;
+  py = -ry * s;  // 画面座標は下が正
+  // x²/rx² + y²/ry² = 1 の法線 ∝ (x/rx², y/ry²)
+  nx = (rx > 0.0f) ? c / rx : 0.0f;
+  ny = (ry > 0.0f) ? -s / ry : 0.0f;
+  const float n = sqrtf(nx * nx + ny * ny);
+  if (n > 0.0f) {
+    nx /= n;
+    ny /= n;
+  }
+}
+
+void drawLash(M5Canvas& c, int cx, int cy, float rx, float ry, float deg, float len, float rootW,
+              float taper, float tilt, float lidY, uint16_t color) {
+  float px, py, nx, ny;
+  ellipsePointNormal(rx, ry, deg, px, py, nx, ny);
+
+  const float sinAbs = fabsf(sinf(deg * kPi / 180.0f));
+  const float l = len * (1.0f - taper * sinAbs);
+  if (l <= 0.0f) return;
+
+  const float bx = cx + px;
+  float by = cy + py;
+  by += std::max(0.0f, lidY - by);
+
+  const float tipX = bx + nx * l + tilt * l;
+  const float tipY = by + ny * l;
+
+  // 接線方向 = 法線の90度回転。根本の幅をこの方向に取る
+  const float tx = -ny, ty = nx;
+  c.fillTriangle(ri(bx + tx * rootW * 0.5f), ri(by + ty * rootW * 0.5f),
+                 ri(bx - tx * rootW * 0.5f), ri(by - ty * rootW * 0.5f), ri(tipX), ri(tipY),
+                 color);
+}
+
+float cyclePhase(uint32_t nowMs, uint32_t periodMs) {
+  if (periodMs == 0) return 0.0f;
+  return (nowMs % periodMs) / static_cast<float>(periodMs);
 }
 
 int upperLidY(const EyeFrame& f) {

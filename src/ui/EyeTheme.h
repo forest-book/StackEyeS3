@@ -9,14 +9,16 @@
 enum class EyeTheme : uint8_t {
   STANDARD = 0,  // MVP からの標準の目
   GYARU    = 1,  // 平成ギャル(極太アイライン+つけまつげ+ラメ)
+  KAGUYA   = 2,  // かぐや姫(発見すると瞳の中でウサギが餅つきを始める)
   COUNT
 };
 
 // S1 のテーマボタン表示用。M5GFX の標準フォントに合わせて ASCII 固定。
 inline const char* eyeThemeName(EyeTheme t) {
   switch (t) {
-    case EyeTheme::GYARU: return "GYARU";
-    default:              return "NORMAL";
+    case EyeTheme::GYARU:  return "GYARU";
+    case EyeTheme::KAGUYA: return "KAGUYA";
+    default:               return "NORMAL";
   }
 }
 

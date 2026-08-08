@@ -35,15 +35,23 @@ bool Notifier::update(uint32_t nowMs, uint16_t& bgColorOut) {
   }
 
   // フラッシュ: 1サイクル = S3_DURATION_MS / FLASH_COUNT(=400ms)。前半=A色、後半=B色。
-  // 色はテーマ別(DEFAULT: 白⇔黄 / GYARU: マゼンタ⇔シアン)、周期は共通。
+  // 色はテーマ別(NORMAL: 白⇔黄 / GYARU: マゼンタ⇔シアン / KAGUYA: 白⇔淡金)、周期は共通。
   constexpr uint32_t kCycleMs = S3_DURATION_MS / FLASH_COUNT;
-  const bool gyaru = (theme_ == EyeTheme::GYARU);
-  uint32_t phase = elapsed % kCycleMs;
-  if (phase < kCycleMs / 2) {
-    bgColorOut = gyaru ? GYARU_FLASH_A : DEFAULT_FLASH_A;
-  } else {
-    bgColorOut = gyaru ? GYARU_FLASH_B : DEFAULT_FLASH_B;
+  uint16_t a = DEFAULT_FLASH_A, b = DEFAULT_FLASH_B;
+  switch (theme_) {
+    case EyeTheme::GYARU:
+      a = GYARU_FLASH_A;
+      b = GYARU_FLASH_B;
+      break;
+    case EyeTheme::KAGUYA:
+      a = KAGUYA_FLASH_A;
+      b = KAGUYA_FLASH_B;
+      break;
+    default:
+      break;
   }
+  const uint32_t phase = elapsed % kCycleMs;
+  bgColorOut = (phase < kCycleMs / 2) ? a : b;
   return true;
 }
 

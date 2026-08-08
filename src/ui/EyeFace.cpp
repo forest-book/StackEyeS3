@@ -7,16 +7,19 @@
 #include "../config.h"  // GAZE_MIRROR_X
 #include "DefaultEyeStyle.h"
 #include "GyaruEyeStyle.h"
+#include "KaguyaEyeStyle.h"
 
 namespace {
 // スタイル実体。状態を持たないので静的シングルトンで足りる(ヒープを使わない)。
 const DefaultEyeStyle kDefaultStyle;
 const GyaruEyeStyle   kGyaruStyle;
+const KaguyaEyeStyle  kKaguyaStyle;
 
 const IEyeStyle* styleFor(EyeTheme t) {
   switch (t) {
-    case EyeTheme::GYARU: return &kGyaruStyle;
-    default:              return &kDefaultStyle;
+    case EyeTheme::GYARU:  return &kGyaruStyle;
+    case EyeTheme::KAGUYA: return &kKaguyaStyle;
+    default:               return &kDefaultStyle;
   }
 }
 
@@ -219,6 +222,7 @@ void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
   f.bgColor = base;
   f.state = state_;
   f.tMs = tMsU;
+  f.nowMs = nowMs;
 
   style_->render(canvas_, f);
 }

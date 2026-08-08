@@ -49,7 +49,7 @@ constexpr float kLowerLashTilt  = 0.15f;
 // --- ラメアイシャドウ ---
 constexpr float kShadowHeightFrac = 0.35f;  // 白目楕円の高さに対する帯の高さ
 constexpr float kShadowFadeStart  = 0.75f;  // ここから下端にかけて白へ溶かす
-constexpr float kGlitterTwinkleRate = 0.005f;  // rad/ms
+constexpr uint32_t kGlitterPeriodMs = 1200;  // ラメの明滅1周期
 constexpr float kGlitterOnThreshold = 0.25f;
 constexpr float kGlitterInset       = 0.88f;   // 帯の縁に寄りすぎないよう内側へ
 
@@ -64,50 +64,6 @@ constexpr float kGlitterUV[kGlitterCount][2] = {
 };
 
 int ri(float v) { return static_cast<int>(lroundf(v)); }
-
-// 楕円(rx,ry)上の角度degの点(中心相対)と、その点の外向き単位法線
-void ellipsePointNormal(float rx, float ry, float deg, float& px, float& py, float& nx,
-                        float& ny) {
-  const float th = deg * kPi / 180.0f;
-  const float c = cosf(th), s = sinf(th);
-  px = rx * c;
-  py = -ry * s;  // 画面座標は下が正
-  // x²/rx² + y²/ry² = 1 の法線 ∝ (x/rx², y/ry²)
-  nx = (rx > 0.0f) ? c / rx : 0.0f;
-  ny = (ry > 0.0f) ? -s / ry : 0.0f;
-  const float n = sqrtf(nx * nx + ny * ny);
-  if (n > 0.0f) {
-    nx /= n;
-    ny /= n;
-  }
-}
-
-// 楕円の縁から外向きに1本描く。根本を太く先端を細くして束感を出す。
-// lidY: まばたきで下がった上まぶたのy。根本がそれより上なら差分だけ下へ平行移動する
-// (閉じるほどまつげが降りてきて、閉じた目にまつげが乗った絵になる)。
-void drawLash(M5Canvas& c, int cx, int cy, float rx, float ry, float deg, float len,
-              float rootW, float taper, float tilt, float lidY, uint16_t color) {
-  float px, py, nx, ny;
-  ellipsePointNormal(rx, ry, deg, px, py, nx, ny);
-
-  const float sinAbs = fabsf(sinf(deg * kPi / 180.0f));
-  const float l = len * (1.0f - taper * sinAbs);
-  if (l <= 0.0f) return;
-
-  float bx = cx + px;
-  float by = cy + py;
-  const float shift = std::max(0.0f, lidY - by);
-  by += shift;
-
-  const float tipX = bx + nx * l + tilt * l;
-  const float tipY = by + ny * l;
-
-  // 接線方向 = 法線の90度回転。根本の幅をこの方向に取る
-  const float tx = -ny, ty = nx;
-  c.fillTriangle(ri(bx + tx * rootW * 0.5f), ri(by + ty * rootW * 0.5f),
-                 ri(bx - tx * rootW * 0.5f), ri(by - ty * rootW * 0.5f), ri(tipX), ri(tipY),
-                 color);
-}
 }  // namespace
 
 uint16_t GyaruEyeStyle::backdrop(uint16_t bgColor) const {
@@ -166,9 +122,11 @@ void GyaruEyeStyle::render(M5Canvas& c, const EyeFrame& src) const {
   // 5) 瞳+ハイライト(DEFAULTと共通)
   eyestyle::drawPupil(c, f);
 
-  // 6) ラメ。瞳の上にも乗るよう瞳の後に描く
+  // 6) ラメ。瞳の上にも乗るよう瞳の後に描く。
+  // 位相は絶対時刻から作る(tMsだと状態遷移でリセットされてラメが飛ぶ)
+  const float glitterPhase = eyestyle::cyclePhase(f.nowMs, kGlitterPeriodMs) * 2.0f * kPi;
   for (int i = 0; i < kGlitterCount; ++i) {
-    const float twinkle = sinf(f.tMs * kGlitterTwinkleRate + i * 1.9f);
+    const float twinkle = sinf(glitterPhase + i * 1.9f);
     if (twinkle < kGlitterOnThreshold) continue;
     const int gy = bandTop + ri(kGlitterUV[i][1] * bandH);
     const float hw = eyestyle::ellipseHalfWidth(static_cast<float>(inRx), static_cast<float>(inRy),
@@ -191,7 +149,7 @@ void GyaruEyeStyle::render(M5Canvas& c, const EyeFrame& src) const {
                          ? (kUpperLashDeg1 - kUpperLashDeg0) / (kUpperLashCount - 1)
                          : 0.0f;
   for (int i = 0; i < kUpperLashCount; ++i) {
-    drawLash(c, f.cx, f.cy, rxf, ryf, kUpperLashDeg0 + step * i, kUpperLashLen * f.scale,
+    eyestyle::drawLash(c, f.cx, f.cy, rxf, ryf, kUpperLashDeg0 + step * i, kUpperLashLen * f.scale,
              kUpperLashRootW * f.scale, kUpperLashTaper, kUpperLashTilt, lidY,
              GYARU_LINER_COLOR);
   }
@@ -209,7 +167,7 @@ void GyaruEyeStyle::render(M5Canvas& c, const EyeFrame& src) const {
                           : 0.0f;
   for (int i = 0; i < kLowerLashCount; ++i) {
     // 下まつげの根本は常に楕円の縁(上まぶたの影響は受けない)
-    drawLash(c, f.cx, f.cy, rxf, ryf, kLowerLashDeg0 + lstep * i,
+    eyestyle::drawLash(c, f.cx, f.cy, rxf, ryf, kLowerLashDeg0 + lstep * i,
              kLowerLashLen * f.scale * lowerLashScale,
              kLowerLashRootW * f.scale * lowerLashScale, kLowerLashTaper, kLowerLashTilt,
              -1.0e9f, GYARU_LINER_COLOR);
