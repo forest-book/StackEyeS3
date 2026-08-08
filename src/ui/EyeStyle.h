@@ -26,6 +26,11 @@ class IEyeStyle {
  public:
   virtual ~IEyeStyle() = default;
   virtual void render(M5Canvas& c, const EyeFrame& f) const = 0;
+
+  // 目の周りの地色。EyeFace はこの色で canvas を塗り、EyeFrame::bgColor
+  // (=まぶたの塗り色)にも同じ色を入れる。既定は要求された背景色そのまま。
+  // 発見フラッシュ中は bgColor がフラッシュ色になるので、それを上書きしないこと。
+  virtual uint16_t backdrop(uint16_t bgColor) const { return bgColor; }
 };
 
 // スタイル間で共有する描画部品と幾何ヘルパ(EyeStyle.cpp)

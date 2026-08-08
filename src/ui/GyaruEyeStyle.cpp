@@ -12,6 +12,11 @@ constexpr float kPi = 3.14159265358979323846f;
 // 白目より一回り大きい黒楕円をアイラインとし、その内側に「下へずらした」白目楕円を
 // 重ねることで上ラインだけを極太にする。画面(320x240)に対して目がほぼ全画面なので、
 // 外へ膨らませる描き方だと上下がはみ出すため、内側を削る構成にしている。
+// 目そのものを一回り小さく描く。DEFAULTの目は画面(320x240)をほぼ埋めており、
+// そのままだと外向きのつけまつげを描く余白が上下に10pxしか無い。中心(cx,cy)を
+// 基準に瞳ごと等倍縮小するので、視線の方向・比率は変わらない。
+constexpr float kEyeShrink = 0.86f;
+
 constexpr float kLinerTopFrac    = 0.20f;   // 上ライン太さ(ry比)
 constexpr float kLinerBottomFrac = 0.055f;  // 下ライン太さ(ry比)
 constexpr float kLinerSideFrac   = 0.10f;   // 左右ライン太さ(rx比)
@@ -105,7 +110,21 @@ void drawLash(M5Canvas& c, int cx, int cy, float rx, float ry, float deg, float 
 }
 }  // namespace
 
-void GyaruEyeStyle::render(M5Canvas& c, const EyeFrame& f) const {
+uint16_t GyaruEyeStyle::backdrop(uint16_t bgColor) const {
+  // 発見フラッシュ中(bgColorが黒以外)はフラッシュ色を優先する
+  return (bgColor == TFT_BLACK) ? GYARU_SKIN_COLOR : bgColor;
+}
+
+void GyaruEyeStyle::render(M5Canvas& c, const EyeFrame& src) const {
+  // まつげの余白を作るため中心基準で等倍縮小したフレームを作り、以降はこれで描く
+  EyeFrame f = src;
+  f.rx = ri(src.rx * kEyeShrink);
+  f.ry = ri(src.ry * kEyeShrink);
+  f.pupilX = src.cx + ri((src.pupilX - src.cx) * kEyeShrink);
+  f.pupilY = src.cy + ri((src.pupilY - src.cy) * kEyeShrink);
+  f.pupilR = ri(src.pupilR * kEyeShrink);
+  f.scale = src.scale * kEyeShrink;
+
   const float rxf = static_cast<float>(f.rx);
   const float ryf = static_cast<float>(f.ry);
 

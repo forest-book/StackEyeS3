@@ -32,6 +32,10 @@ constexpr uint16_t GYARU_FLASH_B   = 0x07FF;  // シアン
 
 // ギャルテーマ配色(形状のpx寸法はGyaruEyeStyle.cpp側。EyeFace.hが幾何を
 // クラス内constexprで持つ既存の線引きに合わせている)
+// 黒背景だと黒のアイライン/つけまつげが背景に溶けて見えないため、GYARUのときだけ
+// 背景を日焼け肌色に置き換える(まぶたの塗り色も同じになるので閉じ目も自然になる)。
+// 発見フラッシュ中はフラッシュ色が優先される。
+constexpr uint16_t GYARU_SKIN_COLOR    = 0xCC4A;  // 日焼け肌(ガングロ)
 constexpr uint16_t GYARU_LINER_COLOR   = 0x0000;  // 極太アイライン(黒)
 constexpr uint16_t GYARU_SHADOW_TOP    = 0x001F;  // アイシャドウ上端(青)
 constexpr uint16_t GYARU_SHADOW_BOTTOM = 0xF81F;  // アイシャドウ下端(マゼンタ)

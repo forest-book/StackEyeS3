@@ -144,7 +144,10 @@ float EyeFace::updateBlinkUpperLid(uint32_t nowMs) {
 }
 
 void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
-  canvas_.fillSprite(bgColor);
+  // 地色はテーマが決める(GYARUは黒だと黒いまつげが見えないので肌色に置換する)。
+  // まぶたの塗り色も同じにする必要があるので、以降 bgColor ではなく base を使う。
+  const uint16_t base = style_->backdrop(bgColor);
+  canvas_.fillSprite(base);
 
   uint32_t tMsU = nowMs - stateStartMs_;
   float tMs = static_cast<float>(tMsU);
@@ -213,7 +216,7 @@ void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
   f.scale = scale;
   f.upperLidFrac = updateBlinkUpperLid(nowMs);  // まばたき状態機械を1フレーム進める
   f.lowerLidCoverage = lowerLidCoverage;
-  f.bgColor = bgColor;
+  f.bgColor = base;
   f.state = state_;
   f.tMs = tMsU;
 
