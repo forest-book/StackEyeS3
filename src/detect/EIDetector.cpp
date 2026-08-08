@@ -62,8 +62,9 @@ static void inference_task(void*) {
     det.timestampMs = millis();
     uint32_t inferMs = static_cast<uint32_t>(result.timing.dsp + result.timing.classification);
     if (s_self) s_self->setLastInferenceMs(inferMs);
-    Serial.printf("ei: found=%d conf=%.2f cx=%.2f cy=%.2f dsp=%dms cls=%dms\n", det.found,
-                  det.confidence, det.cx, det.cy, result.timing.dsp, result.timing.classification);
+    Serial.printf("ei: t=%lu found=%d conf=%.2f cx=%.2f cy=%.2f dsp=%dms cls=%dms\n",
+                  static_cast<unsigned long>(det.timestampMs), det.found, det.confidence,
+                  det.cx, det.cy, result.timing.dsp, result.timing.classification);
     xQueueOverwrite(s_queue, &det);
     // IDLE0に実行機会を渡す(これがないとタスクWDTが5秒でabortする。M2実測)
     vTaskDelay(pdMS_TO_TICKS(10));

@@ -61,7 +61,7 @@ static void onStateChanged(State s, uint32_t now) {
     M5.Display.setBrightness(255);  // 輝度復帰
     s_dimmed = false;
   }
-  Serial.printf("state -> %d\n", (int)s);
+  Serial.printf("state -> %d t=%lu\n", (int)s, static_cast<unsigned long>(now));
 }
 
 // イベント発行ヘルパ: handleEvent→Action適用→状態変化検知
@@ -154,8 +154,9 @@ void loop() {
     if (s_sm.state() == State::S2_SEARCH) {
       Detection confirmed;
       if (s_filter.update(d, s_targetLabel, confirmed)) {
-        Serial.printf("confirmed: conf=%.2f cx=%.2f cy=%.2f\n", confirmed.confidence,
-                      confirmed.cx, confirmed.cy);
+        Serial.printf("confirmed: t=%lu conf=%.2f cx=%.2f cy=%.2f\n",
+                      static_cast<unsigned long>(confirmed.timestampMs),
+                      confirmed.confidence, confirmed.cx, confirmed.cy);
         dispatchEvent(Event::DETECTION_CONFIRMED, now, &confirmed);
       }
     }
