@@ -201,7 +201,7 @@ void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
   float lowerLidCoverage = 0.0f;
   if (state_ == State::S4_HOLD) {
     float lidFrac = smoothstep(clampf(tMs / static_cast<float>(kS4LidEaseMs), 0.0f, 1.0f));
-    lowerLidCoverage = kS4LidCoverage * lidFrac;
+    lowerLidCoverage = S4_LID_COVERAGE * lidFrac;
   }
 
   // ここから先は「今フレームの目の状態」を渡すだけ。見た目はテーマ側の責任。

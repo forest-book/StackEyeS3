@@ -196,13 +196,22 @@ void GyaruEyeStyle::render(M5Canvas& c, const EyeFrame& src) const {
              GYARU_LINER_COLOR);
   }
 
+  // 下まつげは下まぶた(S4のドヤ顔)の閉じ具合に比例して引っ込める。
+  // 閉じた下まぶたからまつげが生えたままだと不自然なため。
+  const float lidClose = (S4_LID_COVERAGE > 0.0f)
+                             ? std::clamp(f.lowerLidCoverage / S4_LID_COVERAGE, 0.0f, 1.0f)
+                             : 0.0f;
+  const float lowerLashScale = 1.0f - lidClose;
+  if (lowerLashScale <= 0.0f) return;
+
   const float lstep = (kLowerLashCount > 1)
                           ? (kLowerLashDeg1 - kLowerLashDeg0) / (kLowerLashCount - 1)
                           : 0.0f;
   for (int i = 0; i < kLowerLashCount; ++i) {
-    // 下まつげはまぶたの影響を受けない(常に楕円の縁が根本)
-    drawLash(c, f.cx, f.cy, rxf, ryf, kLowerLashDeg0 + lstep * i, kLowerLashLen * f.scale,
-             kLowerLashRootW * f.scale, kLowerLashTaper, kLowerLashTilt,
+    // 下まつげの根本は常に楕円の縁(上まぶたの影響は受けない)
+    drawLash(c, f.cx, f.cy, rxf, ryf, kLowerLashDeg0 + lstep * i,
+             kLowerLashLen * f.scale * lowerLashScale,
+             kLowerLashRootW * f.scale * lowerLashScale, kLowerLashTaper, kLowerLashTilt,
              -1.0e9f, GYARU_LINER_COLOR);
   }
 }

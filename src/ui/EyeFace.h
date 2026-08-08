@@ -44,8 +44,8 @@ class EyeFace {
   // S4: 中央やや上へ戻るまでの時間("ゆっくり")
   static constexpr uint32_t kS4SettleMs = 500;
   // S4: 下まぶた(ドヤ顔)が閉じ切るまでの時間
+  // 閉じ切ったときの覆う割合は config.h の S4_LID_COVERAGE(スタイル側と共有)
   static constexpr uint32_t kS4LidEaseMs = 300;
-  static constexpr float kS4LidCoverage = 0.25f;  // 楕円高さの1/4
 
   M5Canvas canvas_;
   M5GFX* display_ = nullptr;

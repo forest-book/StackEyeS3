@@ -24,6 +24,10 @@ constexpr uint16_t SELECT_TONE_MS = 50;
 constexpr uint8_t  FLASH_COUNT    = 3;
 constexpr uint32_t S3_DURATION_MS = 1200;
 
+// S4のドヤ顔笑い目: 下まぶたが楕円高さのどれだけを覆うか。
+// GyaruEyeStyleが「下まつげをどれだけ引っ込めるか」の正規化にも使う
+constexpr float S4_LID_COVERAGE = 0.25f;
+
 // 発見フラッシュの2色(EyeThemeごと。点滅回数・周期は上のFLASH_COUNT/S3_DURATION_MS共通)
 constexpr uint16_t DEFAULT_FLASH_A = 0xFFFF;  // 白
 constexpr uint16_t DEFAULT_FLASH_B = 0xFFE0;  // 黄
