@@ -6,11 +6,9 @@ M5Stack CoreS3 **1台だけ**で動く、探し物発見デバイス。あたり
 
 `M5Stack CoreS3` ・ `ESP32-S3` ・ `Edge Impulse FOMO (MobileNetV2 0.35)` ・ `PlatformIO + M5Unified` ・ `MIT`
 
-<!--
-撮影後にこのコメントを外すと表紙画像が表示されます。
-docs/images/hero.jpg — S4「見つけた!」のドヤ顔を正面から。手に持った状態で。
-![StackEye 本体(発見顔)](docs/images/hero.jpg)
--->
+![StackEye が M5StickC Plus を発見した瞬間。画面が黄色くフラッシュし、ひとつ目が見開いている](docs/images/hero.jpg)
+
+*発見の瞬間。画面フラッシュとひとつ目の見開きで知らせる（手前が探し物の M5StickC Plus）。*
 
 ---
 
