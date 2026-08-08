@@ -73,3 +73,5 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+eye_detect.png
+eye_normal.png
