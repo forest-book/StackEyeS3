@@ -24,6 +24,19 @@ constexpr uint16_t SELECT_TONE_MS = 50;
 constexpr uint8_t  FLASH_COUNT    = 3;
 constexpr uint32_t S3_DURATION_MS = 1200;
 
+// 発見フラッシュの2色(EyeThemeごと。点滅回数・周期は上のFLASH_COUNT/S3_DURATION_MS共通)
+constexpr uint16_t DEFAULT_FLASH_A = 0xFFFF;  // 白
+constexpr uint16_t DEFAULT_FLASH_B = 0xFFE0;  // 黄
+constexpr uint16_t GYARU_FLASH_A   = 0xF81F;  // マゼンタ
+constexpr uint16_t GYARU_FLASH_B   = 0x07FF;  // シアン
+
+// ギャルテーマ配色(形状のpx寸法はGyaruEyeStyle.cpp側。EyeFace.hが幾何を
+// クラス内constexprで持つ既存の線引きに合わせている)
+constexpr uint16_t GYARU_LINER_COLOR   = 0x0000;  // 極太アイライン(黒)
+constexpr uint16_t GYARU_SHADOW_TOP    = 0x001F;  // アイシャドウ上端(青)
+constexpr uint16_t GYARU_SHADOW_BOTTOM = 0xF81F;  // アイシャドウ下端(マゼンタ)
+constexpr uint16_t GYARU_GLITTER_COLOR = 0xFFFF;  // ラメ(白)
+
 // 入力・電源(計画で定義/仕様§9)
 constexpr uint32_t LONG_PRESS_MS = 800;
 constexpr uint32_t IDLE_DIM_MS   = 3UL * 60UL * 1000UL;

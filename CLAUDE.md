@@ -63,6 +63,7 @@ Core1: loop() (main.cpp)
 - `lib/stackeye_logic/` — **Arduino API 禁止**の純ロジック(`StateMachine`、`DetectionFilter`、`Detection`)。時刻は `Detection.timestampMs` / `uint32_t nowMs` として引数注入する。テスト対象はここだけ。
 - `src/detect/` — `IDetector`(非ブロッキング `poll()`)の裏に推論を隠す。仕様§10 の「UnitV2 等への差し替え可能性」のための境界。`DummyDetector`(乱数)と `EIDetector`(実推論)は両方ビルドに含まれ、`config.h` の `USE_DUMMY_DETECTOR` で切り替える。
 - `src/ui/` — `EyeFace`(全画面 16bit スプライトへ描画、`push()` は呼ばない)、`Notifier`(非ブロッキング演出。`justFinished()` は**読むとクリアされるので loop 内で1回だけ**呼ぶ)、`TargetSelectUI`(EyeFace の canvas に重ね描き)。
+- **目の見た目は `IEyeStyle` に分離**。`EyeFace` はまばたき・視線・スケールを計算して `EyeFrame` を組み立てるだけで、描画は `DefaultEyeStyle` / `GyaruEyeStyle`(平成ギャル)へ委譲する。**アニメ挙動をテーマごとに分岐させないこと**(まばたき間隔や S4 の演出タイミングが揃わなくなる)。テーマ追加は `EyeTheme` への enum 追加 + Style クラス追加 + `EyeFace.cpp` の `styleFor()` に1行。選択は S1 のテーマボタンで切り替わり、`src/settings/ThemeStore`(NVS)に永続化される。
 - `src/config.h` — しきい値・タイミング・音・`GAZE_MIRROR_X` などチューニング定数の**唯一の置き場**。マジックナンバーを他所に散らさない。
 - `lib/stackeye_inferencing/` — Edge Impulse が生成した Arduino ライブラリの展開物。**手を入れない**(git には `src/model-parameters/`、`src/tflite-model/`、`stackeye_inferencing.h` のみ追跡)。
 

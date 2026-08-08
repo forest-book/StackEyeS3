@@ -8,7 +8,9 @@
 #include "detect/DummyDetector.h"
 #include "detect/EIDetector.h"
 #include "detect/IDetector.h"
+#include "settings/ThemeStore.h"
 #include "ui/EyeFace.h"
+#include "ui/EyeTheme.h"
 #include "ui/Notifier.h"
 #include "ui/TargetSelectUI.h"
 
@@ -30,6 +32,17 @@ static uint32_t s_stateEnteredMs = 0;
 static uint32_t s_pressStartMs = 0;
 static State s_pressStartState = State::S0_IDLE;
 static bool s_dimmed = false;
+static EyeTheme s_theme = EyeTheme::STANDARD;
+
+// 目のテーマを関係する3箇所へ一括適用する。
+// テーマ変更は状態遷移ではないのでStateMachineにイベントは足さない
+// (onStateChanged()がsetBrightness()を直接呼んでいるのと同じ扱い)。
+static void applyTheme(EyeTheme t) {
+  s_theme = t;
+  s_eye.setTheme(t);
+  s_notifier.setTheme(t);
+  s_selectUi.setTheme(t);
+}
 
 // fps計測(既存デモと同じ: シリアル接続なしでも画面表示で確認できるようにする)
 static uint32_t s_frames = 0;
@@ -90,6 +103,7 @@ void setup() {
   }
 
   s_selectUi.setItems(kItems, 1);
+  applyTheme(ThemeStore::load());  // 前回選んだ目のテーマを復元
 
   if (!USE_DUMMY_DETECTOR) {
     if (!CameraInit()) {
@@ -119,8 +133,9 @@ void setup() {
   uint32_t now = millis();
   s_eye.setState(State::S0_IDLE, now);
   s_stateEnteredMs = now;
-  Serial.printf("StackEye M2: integrated (%s)\n",
-                USE_DUMMY_DETECTOR ? "dummy detector" : "EIDetector");
+  Serial.printf("StackEye M2: integrated (%s) eye=%s\n",
+                USE_DUMMY_DETECTOR ? "dummy detector" : "EIDetector",
+                eyeThemeName(s_theme));
 }
 
 void loop() {
@@ -136,12 +151,21 @@ void loop() {
     if (cur == State::S0_IDLE) {
       dispatchEvent(Event::TOUCH, now);
     } else if (cur == State::S1_SELECT) {
-      uint8_t label;
-      if (s_selectUi.hitTest(t.x, t.y, label)) {
-        s_targetLabel = label;
-        dispatchEvent(Event::ITEM_SELECTED, now);
+      uint8_t label = 0;
+      switch (s_selectUi.hitTest(t.x, t.y, label)) {
+        case SelectHit::ITEM:
+          s_targetLabel = label;
+          dispatchEvent(Event::ITEM_SELECTED, now);
+          break;
+        case SelectHit::THEME_TOGGLE:
+          applyTheme(nextEyeTheme(s_theme));
+          ThemeStore::save(s_theme);
+          s_notifier.playSelectSound();
+          Serial.printf("eye theme -> %s\n", eyeThemeName(s_theme));
+          break;
+        case SelectHit::NONE:
+          break;  // ボタン外のタッチはS1では無視(実機フロー準拠)
       }
-      // ボタン外のタッチはS1では無視(実機フロー準拠)
     }
   }
   if (t.wasReleased() && cur == State::S4_HOLD && s_pressStartState == State::S4_HOLD) {

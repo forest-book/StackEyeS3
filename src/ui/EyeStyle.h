@@ -1,0 +1,46 @@
+#pragma once
+#include <M5Unified.h>
+
+#include <cstdint>
+
+#include "StateMachine.h"  // lib/stackeye_logic(State enum)
+
+// 1フレーム分の「目の状態」。EyeFace がアニメ計算(まばたき・視線・スケール)の
+// 結果として組み立て、IEyeStyle はこれだけを見て描画する。
+// アニメ挙動をテーマ間で分岐させないための境界。
+struct EyeFrame {
+  int      cx, cy;            // 白目中心
+  int      rx, ry;            // スケール適用後の白目半径
+  int      pupilX, pupilY;    // 瞳中心(絶対座標)
+  int      pupilR;
+  float    scale;             // ハイライト等、px定数のスケーリング係数
+  float    upperLidFrac;      // 0..1 まばたきの閉じ具合(0=全開)
+  float    lowerLidCoverage;  // 0..1 下まぶたが楕円高さを覆う割合(S4のドヤ顔)
+  uint16_t bgColor;           // まぶたの塗り色(=背景色。フラッシュ中は白/黄)
+  State    state;
+  uint32_t tMs;               // 状態開始からの経過ms(装飾アニメの位相に使う)
+};
+
+// canvas への描画だけに責任を持つ。実装はシングルトンで持ち回るため状態を持たない。
+class IEyeStyle {
+ public:
+  virtual ~IEyeStyle() = default;
+  virtual void render(M5Canvas& c, const EyeFrame& f) const = 0;
+};
+
+// スタイル間で共有する描画部品と幾何ヘルパ(EyeStyle.cpp)
+namespace eyestyle {
+
+void drawSclera(M5Canvas& c, const EyeFrame& f);    // 白目
+void drawPupil(M5Canvas& c, const EyeFrame& f);     // 瞳+ハイライト2点
+void drawUpperLid(M5Canvas& c, const EyeFrame& f);  // まばたきの上まぶた
+void drawLowerLid(M5Canvas& c, const EyeFrame& f);  // S4の下まぶた(にっこり)
+
+// 楕円中心から垂直距離 dy の位置における半幅。楕円外なら0。
+float ellipseHalfWidth(float rx, float ry, float dy);
+// RGB565の線形補間(t=0でa、t=1でb)
+uint16_t lerp565(uint16_t a, uint16_t b, float t);
+// まばたきで下がった上まぶたのy座標(まつげの根本をここに合わせる)
+int upperLidY(const EyeFrame& f);
+
+}  // namespace eyestyle
