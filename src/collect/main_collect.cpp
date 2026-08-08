@@ -57,6 +57,7 @@ static void playFailTone() { M5.Speaker.tone(kFailToneHz, kFailToneMs); }
 static void saveJpegToSd() {
   if (!s_sdOk || !s_cropBuf) {
     Serial.println("save: SD not ready");
+    playFailTone();
     return;
   }
 
