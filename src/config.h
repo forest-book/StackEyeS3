@@ -1,9 +1,11 @@
 #pragma once
 #include <cstdint>
 
-// 検出(仕様§4)
+// 検出(仕様§4。DETECT_FRAMESはM3実測により3→2に緩和:
+// 3連続では信頼度の揺らぎでリセットされ6/10試行が発見1秒超え。
+// 2連続で理論最小遅延294ms。誤報への影響は実測上軽微 — 仕様§11の想定どおり実測後見直し)
 constexpr float    DETECT_THRESHOLD    = 0.80f;
-constexpr uint8_t  DETECT_FRAMES       = 3;
+constexpr uint8_t  DETECT_FRAMES       = 2;
 constexpr uint32_t DETECT_GAP_RESET_MS = 400;
 
 // 音(仕様§6)
