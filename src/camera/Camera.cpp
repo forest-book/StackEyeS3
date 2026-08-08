@@ -20,9 +20,12 @@ bool CameraInit() {
   c.ledc_channel = LEDC_CHANNEL_0;
   c.pixel_format = PIXFORMAT_RGB565;
   c.frame_size = FRAMESIZE_QVGA;  // 320x240
-  c.fb_count = 2;
-  c.fb_location = CAMERA_FB_IN_PSRAM;
-  c.grab_mode = CAMERA_GRAB_LATEST;
+  // fbは内部DRAMに置く(1枚150KB)。PSRAM配置だと推論のflash/PSRAMトラフィックと
+  // 帯域競合してフレーム欠落(cam_hal: FB-OVF/FB-SIZE mismatch)→ヒープ破壊→
+  // リブートループが発生した(M2実測)。DRAM直置きでカメラ経路からPSRAMを排除する。
+  c.fb_count = 1;  // DRAMに2枚は入らない。GRAB_WHEN_EMPTY+1枚で運用
+  c.fb_location = CAMERA_FB_IN_DRAM;
+  c.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
   c.sccb_i2c_port = -1;
 
   esp_err_t err = esp_camera_init(&c);

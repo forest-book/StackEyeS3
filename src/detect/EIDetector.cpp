@@ -65,6 +65,8 @@ static void inference_task(void*) {
     Serial.printf("ei: found=%d conf=%.2f cx=%.2f cy=%.2f dsp=%dms cls=%dms\n", det.found,
                   det.confidence, det.cx, det.cy, result.timing.dsp, result.timing.classification);
     xQueueOverwrite(s_queue, &det);
+    // IDLE0に実行機会を渡す(これがないとタスクWDTが5秒でabortする。M2実測)
+    vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
 
