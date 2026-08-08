@@ -25,5 +25,5 @@ constexpr uint32_t IDLE_DIM_MS   = 3UL * 60UL * 1000UL;
 // 視線演出(M3実機キャリブレーションで決定)
 constexpr bool GAZE_MIRROR_X = false;
 
-// 検出器切替(M2でfalseに)
-constexpr bool USE_DUMMY_DETECTOR = true;
+// 検出器切替(M2到達: 実推論のEIDetectorへ切替済み。DummyDetectorはビルド上は温存)
+constexpr bool USE_DUMMY_DETECTOR = false;

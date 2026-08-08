@@ -3,7 +3,9 @@
 #include "config.h"
 #include "StateMachine.h"     // lib/stackeye_logic
 #include "DetectionFilter.h"  // lib/stackeye_logic
+#include "camera/Camera.h"
 #include "detect/DummyDetector.h"
+#include "detect/EIDetector.h"
 #include "detect/IDetector.h"
 #include "ui/EyeFace.h"
 #include "ui/Notifier.h"
@@ -15,7 +17,11 @@ static TargetSelectUI s_selectUi;
 static StateMachine s_sm;
 static DetectionFilter s_filter(DETECT_THRESHOLD, DETECT_FRAMES, DETECT_GAP_RESET_MS);
 static DummyDetector s_dummyDetector;
-static IDetector* s_detector = &s_dummyDetector;  // M2でUSE_DUMMY_DETECTORによりEIDetectorへ切替予定
+static EIDetector s_eiDetector;
+// 検出器切替(仕様§10: 差し替え可能性の維持のため両実装ともビルドに含める)
+static IDetector* s_detector = USE_DUMMY_DETECTOR
+    ? static_cast<IDetector*>(&s_dummyDetector)
+    : static_cast<IDetector*>(&s_eiDetector);
 
 static const TargetItem kItems[] = {{0, "M5StickC Plus"}};
 static uint8_t s_targetLabel = 0;
@@ -27,6 +33,11 @@ static bool s_dimmed = false;
 static uint32_t s_frames = 0;
 static uint32_t s_lastReport = 0;
 static uint32_t s_lastFps = 0;
+
+// M2ゲート計測用(S2_SEARCH中のみ画面表示。fpsと同じ1秒集計の仕組み)
+static Detection s_lastPoll;        // 直近poll結果(filterに渡す前にコピーして保持)
+static uint32_t  s_detFrames = 0;   // poll()がtrueを返した回数(直近の集計区間)
+static float     s_lastDetRate = 0.0f;  // 直近1秒間の検出フレームレート
 
 // Actionビットマスクの解釈(ハード操作はすべてここ=Core1)
 static void applyActions(Actions a, uint32_t now, const Detection* confirmed) {
@@ -77,12 +88,37 @@ void setup() {
   }
 
   s_selectUi.setItems(kItems, 1);
-  s_detector->begin();
+
+  if (!USE_DUMMY_DETECTOR) {
+    if (!CameraInit()) {
+      Serial.println("CameraInit FAILED");
+      M5.Display.setTextSize(2);
+      M5.Display.setTextColor(TFT_RED);
+      M5.Display.setCursor(4, 4);
+      M5.Display.println("CAMERA INIT FAILED");
+      for (;;) {
+        M5.update();
+        delay(100);
+      }
+    }
+  }
+  if (!s_detector->begin()) {
+    Serial.println("Detector begin FAILED");
+    M5.Display.setTextSize(2);
+    M5.Display.setTextColor(TFT_RED);
+    M5.Display.setCursor(4, 4);
+    M5.Display.println("DETECTOR INIT FAILED");
+    for (;;) {
+      M5.update();
+      delay(100);
+    }
+  }
 
   uint32_t now = millis();
   s_eye.setState(State::S0_IDLE, now);
   s_stateEnteredMs = now;
-  Serial.println("StackEye M1: integrated (dummy detector)");
+  Serial.printf("StackEye M2: integrated (%s)\n",
+                USE_DUMMY_DETECTOR ? "dummy detector" : "EIDetector");
 }
 
 void loop() {
@@ -113,6 +149,8 @@ void loop() {
   // --- 検出 → デバウンス → 確定イベント(S2のみ) ---
   Detection d;
   if (s_detector->poll(d)) {
+    s_lastPoll = d;  // M2オーバーレイ用に保持(filterに渡す前にコピー)
+    ++s_detFrames;
     if (s_sm.state() == State::S2_SEARCH) {
       Detection confirmed;
       if (s_filter.update(d, s_targetLabel, confirmed)) {
@@ -143,15 +181,29 @@ void loop() {
     c.setTextColor(TFT_DARKGREY);
     c.setCursor(4, 4);
     c.printf("fps:%lu S%d", (unsigned long)s_lastFps, (int)s_sm.state());
+    // M2ゲート計測用オーバーレイ(S2_SEARCH中のみ。シリアル不安定時の実機確認用)
+    if (s_sm.state() == State::S2_SEARCH) {
+      c.setCursor(4, 24);
+      if (s_lastPoll.found) {
+        c.printf("c:%.2f %.1f/s", s_lastPoll.confidence, (double)s_lastDetRate);
+      } else {
+        c.printf("c:--- %.1f/s", (double)s_lastDetRate);
+      }
+      if (!USE_DUMMY_DETECTOR) {
+        c.printf(" t:%lums", (unsigned long)s_eiDetector.lastInferenceMs());
+      }
+    }
   }
   s_eye.push();
   ++s_frames;
 
   if (now - s_lastReport >= 1000) {
     s_lastFps = s_frames;
+    s_lastDetRate = s_detFrames * 1000.0f / static_cast<float>(now - s_lastReport);
     Serial.printf("fps=%lu heap=%u psram=%u\n", (unsigned long)s_frames, ESP.getFreeHeap(),
                   ESP.getFreePsram());
     s_frames = 0;
+    s_detFrames = 0;
     s_lastReport = now;
   }
 }
