@@ -3,6 +3,8 @@
 #include <esp_camera.h>
 #include <stackeye_inferencing.h>
 
+#include "config.h"
+
 static uint8_t s_rgb888[96 * 96 * 3];  // 27,648B: 内部RAMでOK
 static QueueHandle_t s_queue = nullptr;
 static EIDetector* s_self = nullptr;
@@ -11,6 +13,10 @@ static EIDetector* s_self = nullptr;
 static bool capture_to_rgb888() {
   camera_fb_t* fb = esp_camera_fb_get();
   if (!fb) return false;
+  if (fb->format != PIXFORMAT_RGB565 || fb->len < 320 * 240 * 2) {
+    esp_camera_fb_return(fb);
+    return false;
+  }
   const uint16_t* src = reinterpret_cast<const uint16_t*>(fb->buf);
   constexpr int kCrop = 240, kOffX = 40;
   uint8_t* dst = s_rgb888;
@@ -62,9 +68,11 @@ static void inference_task(void*) {
     det.timestampMs = millis();
     uint32_t inferMs = static_cast<uint32_t>(result.timing.dsp + result.timing.classification);
     if (s_self) s_self->setLastInferenceMs(inferMs);
-    Serial.printf("ei: t=%lu found=%d conf=%.2f cx=%.2f cy=%.2f dsp=%dms cls=%dms\n",
-                  static_cast<unsigned long>(det.timestampMs), det.found, det.confidence,
-                  det.cx, det.cy, result.timing.dsp, result.timing.classification);
+    if (VERBOSE_DETECT_LOG) {
+      Serial.printf("ei: t=%lu found=%d conf=%.2f cx=%.2f cy=%.2f dsp=%dms cls=%dms\n",
+                    static_cast<unsigned long>(det.timestampMs), det.found, det.confidence,
+                    det.cx, det.cy, result.timing.dsp, result.timing.classification);
+    }
     xQueueOverwrite(s_queue, &det);
     // IDLE0に実行機会を渡す(これがないとタスクWDTが5秒でabortする。M2実測)
     vTaskDelay(pdMS_TO_TICKS(10));

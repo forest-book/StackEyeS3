@@ -8,6 +8,10 @@ constexpr float    DETECT_THRESHOLD    = 0.80f;
 constexpr uint8_t  DETECT_FRAMES       = 2;
 constexpr uint32_t DETECT_GAP_RESET_MS = 400;
 
+// 計測時のみtrue: Core0推論タスクの毎フレームei:ログ(受け入れ計測のレイテンシ解析用)。
+// 常時有効だとCore1のログと混線し、ホストがCDCを読まない場合に推論が詰まるためデフォルト無効
+constexpr bool VERBOSE_DETECT_LOG = false;
+
 // 音(仕様§6)
 constexpr uint16_t FOUND_TONE1_HZ = 2000;
 constexpr uint16_t FOUND_TONE1_MS = 80;

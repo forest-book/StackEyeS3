@@ -1,4 +1,5 @@
 #include <M5Unified.h>
+#include <esp_heap_caps.h>
 
 #include "config.h"
 #include "StateMachine.h"     // lib/stackeye_logic
@@ -27,6 +28,7 @@ static const TargetItem kItems[] = {{0, "M5StickC Plus"}};
 static uint8_t s_targetLabel = 0;
 static uint32_t s_stateEnteredMs = 0;
 static uint32_t s_pressStartMs = 0;
+static State s_pressStartState = State::S0_IDLE;
 static bool s_dimmed = false;
 
 // fps計測(既存デモと同じ: シリアル接続なしでも画面表示で確認できるようにする)
@@ -130,6 +132,7 @@ void loop() {
   auto t = M5.Touch.getDetail();
   if (t.wasPressed()) {
     s_pressStartMs = now;
+    s_pressStartState = cur;
     if (cur == State::S0_IDLE) {
       dispatchEvent(Event::TOUCH, now);
     } else if (cur == State::S1_SELECT) {
@@ -141,7 +144,7 @@ void loop() {
       // ボタン外のタッチはS1では無視(実機フロー準拠)
     }
   }
-  if (t.wasReleased() && cur == State::S4_HOLD) {
+  if (t.wasReleased() && cur == State::S4_HOLD && s_pressStartState == State::S4_HOLD) {
     uint32_t dur = now - s_pressStartMs;
     dispatchEvent(dur >= LONG_PRESS_MS ? Event::LONG_PRESS : Event::TOUCH, now);
   }
@@ -201,8 +204,8 @@ void loop() {
   if (now - s_lastReport >= 1000) {
     s_lastFps = s_frames;
     s_lastDetRate = s_detFrames * 1000.0f / static_cast<float>(now - s_lastReport);
-    Serial.printf("fps=%lu heap=%u psram=%u\n", (unsigned long)s_frames, ESP.getFreeHeap(),
-                  ESP.getFreePsram());
+    Serial.printf("fps=%lu heap=%u min=%u psram=%u\n", (unsigned long)s_frames, ESP.getFreeHeap(),
+                  heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), ESP.getFreePsram());
     s_frames = 0;
     s_detFrames = 0;
     s_lastReport = now;
