@@ -22,8 +22,9 @@ constexpr uint32_t S3_DURATION_MS = 1200;
 constexpr uint32_t LONG_PRESS_MS = 800;
 constexpr uint32_t IDLE_DIM_MS   = 3UL * 60UL * 1000UL;
 
-// 視線演出(M3実機キャリブレーションで決定)
-constexpr bool GAZE_MIRROR_X = false;
+// 視線演出(M3実機キャリブレーション済み: 画面を返して見たとき
+// 実際の物の方向と一致するようX反転が必要と実機確認)
+constexpr bool GAZE_MIRROR_X = true;
 
 // 検出器切替(M2到達: 実推論のEIDetectorへ切替済み。DummyDetectorはビルド上は温存)
 constexpr bool USE_DUMMY_DETECTOR = false;
