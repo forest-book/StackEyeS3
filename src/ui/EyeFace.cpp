@@ -5,8 +5,24 @@
 #include <cstdint>
 
 #include "../config.h"  // GAZE_MIRROR_X
+#include "DefaultEyeStyle.h"
+#include "GyaruEyeStyle.h"
+#include "KaguyaEyeStyle.h"
 
 namespace {
+// スタイル実体。状態を持たないので静的シングルトンで足りる(ヒープを使わない)。
+const DefaultEyeStyle kDefaultStyle;
+const GyaruEyeStyle   kGyaruStyle;
+const KaguyaEyeStyle  kKaguyaStyle;
+
+const IEyeStyle* styleFor(EyeTheme t) {
+  switch (t) {
+    case EyeTheme::GYARU:  return &kGyaruStyle;
+    case EyeTheme::KAGUYA: return &kKaguyaStyle;
+    default:               return &kDefaultStyle;
+  }
+}
+
 constexpr float kPi = 3.14159265358979323846f;
 
 float clampf(float v, float lo, float hi) {
@@ -45,10 +61,16 @@ bool blinkEnabledForState(State s) {
 
 bool EyeFace::begin(M5GFX* display) {
   display_ = display;
+  style_ = styleFor(theme_);
   canvas_.setColorDepth(16);
   canvas_.setPsram(true);
   void* buf = canvas_.createSprite(320, 240);
   return buf != nullptr;
+}
+
+void EyeFace::setTheme(EyeTheme t) {
+  theme_ = t;
+  style_ = styleFor(t);
 }
 
 void EyeFace::setState(State s, uint32_t nowMs) {
@@ -124,30 +146,11 @@ float EyeFace::updateBlinkUpperLid(uint32_t nowMs) {
   return 1.0f - static_cast<float>(elapsed - kBlinkHalfMs) / static_cast<float>(kBlinkHalfMs);
 }
 
-void EyeFace::drawLowerEyelid(int cx, int cy, int rx, int ry, float coverage,
-                               uint16_t bgColor) {
-  if (coverage <= 0.0f || ry <= 0) return;
-
-  // 楕円の高さの `coverage` 割合だけ下から覆う
-  float dyTop = ry * (1.0f - 2.0f * coverage);
-  int lidTopY = cy + static_cast<int>(lroundf(dyTop));
-  int lidBottomY = cy + ry;
-  int lidH = lidBottomY - lidTopY;
-  if (lidH <= 0) return;
-
-  canvas_.fillRect(cx - rx, lidTopY, 2 * rx, lidH, bgColor);
-
-  // 上端に白目色の縁取り線を引いて「にっこり」感を出す
-  float ratio = clampf(dyTop / static_cast<float>(ry), -1.0f, 1.0f);
-  float halfW = rx * sqrtf(std::max(0.0f, 1.0f - ratio * ratio));
-  int hw = static_cast<int>(lroundf(halfW));
-  if (hw > 0) {
-    canvas_.fillRect(cx - hw, lidTopY, 2 * hw, 2, TFT_WHITE);
-  }
-}
-
 void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
-  canvas_.fillSprite(bgColor);
+  // 地色はテーマが決める(GYARUは黒だと黒いまつげが見えないので肌色に置換する)。
+  // まぶたの塗り色も同じにする必要があるので、以降 bgColor ではなく base を使う。
+  const uint16_t base = style_->backdrop(bgColor);
+  canvas_.fillSprite(base);
 
   uint32_t tMsU = nowMs - stateStartMs_;
   float tMs = static_cast<float>(tMsU);
@@ -197,36 +200,31 @@ void EyeFace::draw(uint32_t nowMs, uint16_t bgColor) {
   lastOffsetY_ = offsetY;
   currentScale_ = scale;
 
-  int rx = static_cast<int>(lroundf(kEyeRx * scale));
-  int ry = static_cast<int>(lroundf(kEyeRy * scale));
-  int pr = static_cast<int>(lroundf(kPupilR * scale));
-
-  // 白目
-  canvas_.fillEllipse(kCenterX, kCenterY, rx, ry, TFT_WHITE);
-
-  // 瞳+ハイライト
-  int px = kCenterX + static_cast<int>(lroundf(offsetX * scale));
-  int py = kCenterY + static_cast<int>(lroundf(offsetY * scale));
-  canvas_.fillCircle(px, py, pr, TFT_BLACK);
-  canvas_.fillCircle(px + static_cast<int>(lroundf(kHi1OffX * scale)),
-                      py + static_cast<int>(lroundf(kHi1OffY * scale)),
-                      static_cast<int>(lroundf(kHi1R * scale)), TFT_WHITE);
-  canvas_.fillCircle(px + static_cast<int>(lroundf(kHi2OffX * scale)),
-                      py + static_cast<int>(lroundf(kHi2OffY * scale)),
-                      static_cast<int>(lroundf(kHi2R * scale)), TFT_WHITE);
-
-  // 上まぶた(まばたき)
-  float eyelidUpper = updateBlinkUpperLid(nowMs);
-  if (eyelidUpper > 0.0f) {
-    int lidH = static_cast<int>(lroundf(eyelidUpper * 2.0f * ry));
-    canvas_.fillRect(kCenterX - rx, kCenterY - ry, 2 * rx, lidH, bgColor);
-  }
-
-  // 下まぶた(S4のドヤ顔笑い目)
+  // 下まぶた(S4のドヤ顔笑い目)。S4以外は覆わない
+  float lowerLidCoverage = 0.0f;
   if (state_ == State::S4_HOLD) {
     float lidFrac = smoothstep(clampf(tMs / static_cast<float>(kS4LidEaseMs), 0.0f, 1.0f));
-    drawLowerEyelid(kCenterX, kCenterY, rx, ry, kS4LidCoverage * lidFrac, bgColor);
+    lowerLidCoverage = S4_LID_COVERAGE * lidFrac;
   }
+
+  // ここから先は「今フレームの目の状態」を渡すだけ。見た目はテーマ側の責任。
+  EyeFrame f{};
+  f.cx = kCenterX;
+  f.cy = kCenterY;
+  f.rx = static_cast<int>(lroundf(kEyeRx * scale));
+  f.ry = static_cast<int>(lroundf(kEyeRy * scale));
+  f.pupilX = kCenterX + static_cast<int>(lroundf(offsetX * scale));
+  f.pupilY = kCenterY + static_cast<int>(lroundf(offsetY * scale));
+  f.pupilR = static_cast<int>(lroundf(kPupilR * scale));
+  f.scale = scale;
+  f.upperLidFrac = updateBlinkUpperLid(nowMs);  // まばたき状態機械を1フレーム進める
+  f.lowerLidCoverage = lowerLidCoverage;
+  f.bgColor = base;
+  f.state = state_;
+  f.tMs = tMsU;
+  f.nowMs = nowMs;
+
+  style_->render(canvas_, f);
 }
 
 M5Canvas& EyeFace::canvas() { return canvas_; }

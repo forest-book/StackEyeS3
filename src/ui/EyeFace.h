@@ -1,11 +1,16 @@
 #pragma once
 #include <M5Unified.h>
 #include "StateMachine.h"  // lib/stackeye_logic(State enum)
+#include "EyeStyle.h"
+#include "EyeTheme.h"
 
 class EyeFace {
  public:
   // フルスクリーンcanvas(320x240, 16bit)をPSRAMに作成。失敗時false
   bool begin(M5GFX* display);
+  // 見た目の切替。アニメ挙動(まばたき間隔・視線・S4の演出)は変わらない
+  void setTheme(EyeTheme t);
+  EyeTheme theme() const { return theme_; }
   // 状態変更通知(アニメ位相・まばたきタイマをリセット)
   void setState(State s, uint32_t nowMs);
   // 検出中心(0..1、入力画像座標系)。S3/S4の視線ターゲット
@@ -24,12 +29,7 @@ class EyeFace {
   static constexpr int kEyeRx = 100;
   static constexpr int kEyeRy = 110;
   static constexpr int kPupilR = 45;
-  static constexpr int kHi1OffX = -15;
-  static constexpr int kHi1OffY = -15;
-  static constexpr int kHi1R = 12;
-  static constexpr int kHi2OffX = 10;
-  static constexpr int kHi2OffY = 8;
-  static constexpr int kHi2R = 6;
+  // ハイライトの位置・半径は見た目の値なので EyeStyle.cpp 側に置いた
 
   // 瞳の可動範囲(中心からのpx)
   static constexpr float kGazeRangeX = 55.0f;
@@ -44,11 +44,15 @@ class EyeFace {
   // S4: 中央やや上へ戻るまでの時間("ゆっくり")
   static constexpr uint32_t kS4SettleMs = 500;
   // S4: 下まぶた(ドヤ顔)が閉じ切るまでの時間
+  // 閉じ切ったときの覆う割合は config.h の S4_LID_COVERAGE(スタイル側と共有)
   static constexpr uint32_t kS4LidEaseMs = 300;
-  static constexpr float kS4LidCoverage = 0.25f;  // 楕円高さの1/4
 
   M5Canvas canvas_;
   M5GFX* display_ = nullptr;
+
+  // 描画の委譲先。実体は EyeFace.cpp の静的シングルトン(動的確保なし)
+  EyeTheme theme_ = EyeTheme::STANDARD;
+  const IEyeStyle* style_ = nullptr;
 
   State state_ = State::S0_IDLE;
   uint32_t stateStartMs_ = 0;
@@ -75,5 +79,4 @@ class EyeFace {
   float updateBlinkUpperLid(uint32_t nowMs);
   float gazeOffsetX() const;
   float gazeOffsetY() const;
-  void drawLowerEyelid(int cx, int cy, int rx, int ry, float coverage, uint16_t bgColor);
 };

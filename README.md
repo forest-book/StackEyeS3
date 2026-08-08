@@ -24,6 +24,7 @@ M5Stack CoreS3 **1台だけ**で動く、探し物発見デバイス。あたり
 | Model | Edge Impulse FOMO (MobileNetV2 0.35), 96×96 RGB, int8 quantized |
 | Inference | ~228 ms/frame (~4.3 fps) on Core 0 with ESP-NN |
 | UI | ~16 fps eye animation on Core 1, full-screen 16-bit sprite |
+| Eye themes | `NORMAL` / `GYARU` (Heisei-era Japanese *gyaru* makeup) — switched on-device, persisted in NVS |
 | Working range | 30–60 cm (for the reference target, an M5StickC Plus) |
 | Toolchain | PlatformIO + Arduino framework + M5Unified |
 
@@ -46,7 +47,7 @@ docs/images/demo.gif — S2のキョロキョロ → StickC をかざす → フ
 | # | 状態 | 目の表情 | 音 | 遷移条件 |
 |---|------|---------|----|---------|
 | S0 | 起動/待機 | まばたき | なし | タッチ → S1 |
-| S1 | ターゲット選択 | 選択肢を見回す | 選択音(ピッ) | 品目タッチ → S2 |
+| S1 | ターゲット選択 | 選択肢を見回す | 選択音(ピッ) | 品目タッチ → S2(右上のボタンは目のテーマ切替で、状態は変わりません) |
 | S2 | 探索中 | キョロキョロ(スキャンアニメ) | 無音 | 確定検出 → S3 |
 | S3 | 発見! | 瞳が検出方向に寄る+見開き | ピピッ!+画面フラッシュ | 自動 → S4 |
 | S4 | 発見顔保持 | 「見つけた!」顔を保持 | なし | タッチ → S2(再探索)/ 長押し → S1 |
@@ -54,6 +55,23 @@ docs/images/demo.gif — S2のキョロキョロ → StickC をかざす → フ
 S3 → S4 の「発見顔保持」がこの作品の見せ場です。発見後に鳴り続けることはなく、一度だけ通知して表情を保持します。ユーザーが画面を自分に向けたときにドヤ顔が見える、という寸法。
 
 FOMO が返す検出中心座標は、そのまま**瞳の視線方向**に流用しています。「あっち」と目で示してくれます。
+
+### 目のテーマ
+
+顔は 2 種類から選べます。S1(ターゲット選択)画面の**右上のボタン**を押すたびに切り替わり、選択は NVS に保存されるので電源を切っても覚えています。S1 では目も表示されているので、その場がプレビューを兼ねます。
+
+| テーマ | 見た目 |
+|---|---|
+| `NORMAL` | MVP からの標準の目。黒背景に白目・瞳・ハイライト 2 点 |
+| `GYARU` | **平成ギャル**。極太アイライン+目尻の跳ね上げ、上下のつけまつげ、青→ピンクのラメアイシャドウ。地色は日焼け肌、発見フラッシュはマゼンタ⇔シアン |
+
+まばたきの間隔・視線の動き・S3/S4 の演出タイミングは**両テーマで完全に共通**です。テーマが差し替えるのは見た目だけで、アニメーションの挙動には一切関与しません(後述の `IEyeStyle`)。
+
+<!--
+撮影後にこの節のコメントを外してください。
+docs/images/themes.jpg — NORMAL と GYARU を並べた比較。
+![2つの目のテーマ](docs/images/themes.jpg)
+-->
 
 ---
 
@@ -140,17 +158,18 @@ flowchart TD
         M["タイマー"] --> G
         G --> H["StateMachine.handleEvent()"]
         H -->|"Actions ビットマスク"| I["applyActions()<br/>音・輝度・演出開始"]
-        H --> J["EyeFace.draw() → push()"]
+        H --> J["EyeFace.draw()<br/>→ IEyeStyle (NORMAL / GYARU)<br/>→ push()"]
     end
 
     D -->|"xQueueOverwrite (深さ1)"| E
 ```
 
-設計上の要点は 3 つです。
+設計上の要点は 4 つです。
 
 - **ハードウェアに触るのは Core 1 だけ。** `StateMachine` は状態を変えて `Actions` ビットマスクを返すだけで、その解釈(スピーカー・輝度・演出開始)は `main.cpp` の `applyActions()` が一手に引き受けます。おかげで状態機械は Arduino API から完全に独立し、そのままユニットテストできます
 - **深さ 1 キュー + `xQueueOverwrite`** なので、UI は常に**最新の推論結果だけ**を見ます。古いフレームを掴むと視線演出がズレるため
 - **検出は `IDetector` の裏**(非ブロッキング `poll()`)。将来 UnitV2 等の外部カメラモジュールへ差し替えられる境界として切ってあります。乱数で動く `DummyDetector` も同じ IF で残してあり、カメラなしで UI 開発ができます
+- **目のアニメ計算と見た目も分離。** `EyeFace` はまばたき・視線・スケールを計算して `EyeFrame`(そのフレームの目の状態)を組み立てるだけで、実際の描画は `IEyeStyle` の実装(`DefaultEyeStyle` / `GyaruEyeStyle`)に委譲します。テーマを増やしてもアニメーションの挙動が分岐しないので、まばたき間隔や発見演出のタイミングが揃ったままになります
 
 ### ディレクトリ
 
@@ -159,7 +178,8 @@ flowchart TD
 | `lib/stackeye_logic/` | **Arduino API 非依存**の純ロジック。状態機械・デバウンス・`Detection` 型。時刻は引数注入 |
 | `src/detect/` | `IDetector` 抽象と実装(`EIDetector` / `DummyDetector`)、ESP-NN 対策の porting 上書き |
 | `src/camera/` | GC0308 の初期化(SCCB と内部 I2C の共有対応) |
-| `src/ui/` | ひとつ目描画・発見演出・ターゲット選択 UI |
+| `src/ui/` | ひとつ目描画・発見演出・ターゲット選択 UI。見た目は `IEyeStyle` に分離 |
+| `src/settings/` | 目のテーマの永続化(NVS) |
 | `src/collect/` | データ収集ファーム(本体ファームには一切依存しない) |
 | `src/config.h` | しきい値・タイミング・音・演出定数の**唯一の置き場** |
 | `lib/stackeye_inferencing/` | Edge Impulse がエクスポートした生成物(手を入れない) |
