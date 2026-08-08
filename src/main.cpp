@@ -1,8 +1,10 @@
 #include <M5Unified.h>
 #include "config.h"
 #include "ui/EyeFace.h"
+#include "ui/Notifier.h"
 
 static EyeFace s_eye;
+static Notifier s_notifier;
 static State s_demoStates[] = {State::S0_IDLE, State::S1_SELECT, State::S2_SEARCH,
                                State::S3_FOUND, State::S4_HOLD};
 static size_t s_stateIdx = 0;
@@ -36,12 +38,22 @@ void loop() {
       float cy = (esp_random() % 100) / 100.0f;
       s_eye.setGaze(cx, cy);
       Serial.printf("gaze: %.2f, %.2f\n", cx, cy);
+      s_notifier.startFoundEffect(now);
+    } else if (s == State::S2_SEARCH) {
+      s_notifier.playSelectSound();
     }
     s_eye.setState(s, now);
     Serial.printf("state -> %d\n", (int)s);
   }
 
-  s_eye.draw(now, TFT_BLACK);
+  uint16_t bg = TFT_BLACK;
+  s_notifier.update(now, bg);
+  if (s_notifier.justFinished() && s_demoStates[s_stateIdx] == State::S3_FOUND) {
+    // 実機フローどおり演出完了で自動的にS4へ(FOUND_ANIM_DONE相当)
+    s_stateIdx = 4;  // S4_HOLD
+    s_eye.setState(State::S4_HOLD, now);
+  }
+  s_eye.draw(now, bg);
   {
     auto& c = s_eye.canvas();
     c.setTextSize(2);

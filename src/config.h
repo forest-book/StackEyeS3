@@ -11,6 +11,8 @@ constexpr uint16_t FOUND_TONE1_HZ = 2000;
 constexpr uint16_t FOUND_TONE1_MS = 80;
 constexpr uint16_t FOUND_TONE2_HZ = 2700;
 constexpr uint16_t FOUND_TONE2_MS = 120;
+constexpr uint16_t SELECT_TONE_HZ = 1500;
+constexpr uint16_t SELECT_TONE_MS = 50;
 
 // 発見演出(仕様§5+計画で定義)
 constexpr uint8_t  FLASH_COUNT    = 3;
